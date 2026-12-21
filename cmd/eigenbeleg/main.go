@@ -13,6 +13,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"time"
@@ -36,8 +37,17 @@ var (
 
 	// Flags for the web subcommand.
 	addr      = flag.String("addr", "localhost:12345", "web: address to listen on")
-	storePath = flag.String("store", "eigenbelege.json", "web: path of the JSON file that stores the Eigenbelege")
+	storePath = flag.String("store", defaultStorePath(), "web: path of the JSON file that stores the Eigenbelege")
 )
+
+// defaultStorePath places the store in the app's config dir, the same
+// directory the start package reads the config file from:
+// $XDG_CONFIG_HOME/eigenbeleg or ~/.config/eigenbeleg on Linux and macOS,
+// %LOCALAPPDATA%\eigenbeleg on Windows.
+func defaultStorePath() string {
+	dir, _ := start.GetUserConfigDir()
+	return filepath.Join(dir, "eigenbelege.json")
+}
 
 const description = "Generate an Eigenbeleg (self-made receipt) PDF."
 

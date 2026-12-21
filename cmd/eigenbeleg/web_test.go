@@ -9,6 +9,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -188,6 +189,30 @@ func TestStoreListChronological(t *testing.T) {
 	}
 	if want := []int{2, 1, 3}; !slices.Equal(got, want) {
 		t.Errorf("list order = %v, want %v", got, want)
+	}
+}
+
+func TestStoreCreatesDir(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "config", "eigenbeleg", "eigenbelege.json")
+	s, err := openStore(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.create(record{Date: "2026-01-01"}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(path); err != nil {
+		t.Errorf("store file not created: %v", err)
+	}
+}
+
+func TestDefaultStorePath(t *testing.T) {
+	t.Setenv("XDG_CONFIG_HOME", "/xdg")
+	if runtime.GOOS == "windows" {
+		t.Skip("XDG_CONFIG_HOME is not used on Windows")
+	}
+	if got, want := defaultStorePath(), filepath.Join("/xdg", "eigenbeleg", "eigenbelege.json"); got != want {
+		t.Errorf("defaultStorePath() = %q, want %q", got, want)
 	}
 }
 

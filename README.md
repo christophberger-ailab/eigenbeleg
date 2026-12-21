@@ -109,9 +109,14 @@ shown and restored via "Ausgeblendete anzeigen".
 | Flag          | Env var             | Default             | Description                                              |
 | ------------- | ------------------- | ------------------- | -------------------------------------------------------- |
 | `--addr`      | `EIGENBELEG_ADDR`   | `localhost:12345`    | Address to listen on                                     |
-| `--store`     | `EIGENBELEG_STORE`  | `eigenbelege.json`  | JSON file that stores the Eigenbelege                    |
+| `--store`     | `EIGENBELEG_STORE`  | see below           | JSON file that stores the Eigenbelege                    |
 | `--signature` |                     |                     | Default signature image path for new Eigenbelege         |
 | `--header`    |                     |                     | Default header image path for new Eigenbelege            |
+
+By default, the store is `eigenbelege.json` in the app's config directory,
+the same directory the config file is read from: `$XDG_CONFIG_HOME/eigenbeleg/`
+or `~/.config/eigenbeleg/` on Linux and macOS, `%LOCALAPPDATA%\eigenbeleg\` on
+Windows. The directory is created when the first Eigenbeleg is saved.
 
 Image paths are read on the machine running `eigenbeleg web`, so keep the
 default listen address on localhost. The UI uses [Pico CSS](https://picocss.com)
