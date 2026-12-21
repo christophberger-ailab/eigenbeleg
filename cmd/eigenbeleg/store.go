@@ -44,7 +44,7 @@ type store struct {
 var errNotFound = errors.New("Eigenbeleg not found")
 
 // openStore loads the store from path. A missing file yields an empty store;
-// the file is created on the first change.
+// the file, and its directory if needed, is created on the first change.
 func openStore(path string) (*store, error) {
 	s := &store{path: path, NextID: 1}
 	data, err := os.ReadFile(path)
@@ -162,6 +162,9 @@ func (s *store) save() error {
 	data, err := json.MarshalIndent(s, "", "  ")
 	if err != nil {
 		return err
+	}
+	if err := os.MkdirAll(filepath.Dir(s.path), 0o700); err != nil {
+		return fmt.Errorf("saving store: %w", err)
 	}
 	tmp, err := os.CreateTemp(filepath.Dir(s.path), ".eigenbelege-*.json")
 	if err != nil {
