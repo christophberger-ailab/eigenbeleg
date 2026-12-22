@@ -4,12 +4,12 @@ go 1.27.3
 
 require (
 	codeberg.org/go-pdf/fpdf v0.12.0
+	cuelang.org/go v0.16.1
 	github.com/christophberger/start v0.6.2
 	github.com/spf13/pflag v1.0.10
 )
 
 require (
-	cuelang.org/go v0.16.1 // indirect
 	github.com/cockroachdb/apd/v3 v3.2.1 // indirect
 	github.com/emicklei/proto v1.14.3 // indirect
 	github.com/google/uuid v1.6.0 // indirect

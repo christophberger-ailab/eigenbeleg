@@ -230,3 +230,45 @@ func TestStoreNextNumber(t *testing.T) {
 		}
 	}
 }
+
+func TestWebSavesChangedImagePaths(t *testing.T) {
+	app, sig := newTestApp(t)
+	var saved [][2]string
+	app.saveDefaults = func(signature, header string) error {
+		saved = append(saved, [2]string{signature, header})
+		return nil
+	}
+	h := app.routes()
+
+	// Saving with the default paths does not touch the config.
+	if res := do(t, h, "POST", "/receipts", validForm(sig), true); res.Code != http.StatusOK {
+		t.Fatalf("create: %d", res.Code)
+	}
+	if len(saved) != 0 {
+		t.Fatalf("unchanged paths saved: %v", saved)
+	}
+
+	// Changing the signature path saves it and makes it the new default.
+	sig2 := filepath.Join(filepath.Dir(sig), "sig2.png")
+	data, _ := os.ReadFile(sig)
+	os.WriteFile(sig2, data, 0o600)
+	form := validForm(sig2)
+	if res := do(t, h, "POST", "/receipts/1", form, true); res.Code != http.StatusOK {
+		t.Fatalf("update: %d", res.Code)
+	}
+	if want := [][2]string{{sig2, ""}}; !slices.Equal(saved, want) {
+		t.Fatalf("saved = %v, want %v", saved, want)
+	}
+	if res := do(t, h, "GET", "/new", nil, false); !strings.Contains(res.Body.String(), sig2) {
+		t.Error("new form does not use the changed signature path")
+	}
+
+	// Saving the record again unchanged does not save again; neither does an
+	// invalid path.
+	do(t, h, "POST", "/receipts/1", form, true)
+	form.Set("header", filepath.Join(filepath.Dir(sig), "missing.png"))
+	do(t, h, "POST", "/receipts/1", form, true)
+	if len(saved) != 1 {
+		t.Errorf("saved = %v, want one save", saved)
+	}
+}

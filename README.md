@@ -110,13 +110,21 @@ shown and restored via "Ausgeblendete anzeigen".
 | ------------- | ------------------- | ------------------- | -------------------------------------------------------- |
 | `--addr`      | `EIGENBELEG_ADDR`   | `localhost:12345`    | Address to listen on                                     |
 | `--store`     | `EIGENBELEG_STORE`  | see below           | JSON file that stores the Eigenbelege                    |
-| `--signature` |                     |                     | Default signature image path for new Eigenbelege         |
-| `--header`    |                     |                     | Default header image path for new Eigenbelege            |
+| `--signature` |                     |                     | Default signature image path for new Eigenbelege (saved to the config file when changed in the UI) |
+| `--header`    |                     |                     | Default header image path for new Eigenbelege (saved to the config file when changed in the UI) |
 
 By default, the store is `eigenbelege.json` in the app's config directory,
 the same directory the config file is read from: `$XDG_CONFIG_HOME/eigenbeleg/`
 or `~/.config/eigenbeleg/` on Linux and macOS, `%LOCALAPPDATA%\eigenbeleg\` on
 Windows. The directory is created when the first Eigenbeleg is saved.
+
+When you save an Eigenbeleg with a different signature or header image path,
+the web UI writes the new paths as `signature` and `header` to the config
+file, so they become the defaults for new Eigenbelege, now and on the next
+start. It updates the config file that was read at startup (CUE or TOML,
+keeping all other entries), or creates `config.cue` in the config directory
+if there is none. A `--signature`/`--header` flag or environment variable
+still takes precedence over the config file.
 
 Image paths are read on the machine running `eigenbeleg web`, so keep the
 default listen address on localhost. The UI uses [Pico CSS](https://picocss.com)
