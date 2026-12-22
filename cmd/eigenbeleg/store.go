@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"io/fs"
 	"os"
-	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
@@ -155,30 +154,13 @@ func (s *store) index(id int) int {
 	return slices.IndexFunc(s.Records, func(r record) bool { return r.ID == id })
 }
 
-// save writes the store to a temporary file and renames it over the store
-// file, so that a crash never leaves a truncated file behind. The caller
-// must hold s.mu.
+// save writes the store file atomically. The caller must hold s.mu.
 func (s *store) save() error {
 	data, err := json.MarshalIndent(s, "", "  ")
 	if err != nil {
 		return err
 	}
-	if err := os.MkdirAll(filepath.Dir(s.path), 0o700); err != nil {
-		return fmt.Errorf("saving store: %w", err)
-	}
-	tmp, err := os.CreateTemp(filepath.Dir(s.path), ".eigenbelege-*.json")
-	if err != nil {
-		return fmt.Errorf("saving store: %w", err)
-	}
-	defer os.Remove(tmp.Name())
-	if _, err := tmp.Write(append(data, '\n')); err != nil {
-		tmp.Close()
-		return fmt.Errorf("saving store: %w", err)
-	}
-	if err := tmp.Close(); err != nil {
-		return fmt.Errorf("saving store: %w", err)
-	}
-	if err := os.Rename(tmp.Name(), s.path); err != nil {
+	if err := writeFileAtomic(s.path, append(data, '\n')); err != nil {
 		return fmt.Errorf("saving store: %w", err)
 	}
 	return nil

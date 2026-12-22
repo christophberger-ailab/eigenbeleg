@@ -14,6 +14,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/christophberger/eigenbeleg"
@@ -60,9 +61,14 @@ type pageView struct {
 }
 
 type webApp struct {
-	store    *store
-	tmpl     *template.Template
+	store *store
+	tmpl  *template.Template
+
+	mu       sync.Mutex
 	defaults formData // signature and header paths for new records
+	// saveDefaults, if set, persists changed default image paths, e.g. to
+	// the config file.
+	saveDefaults func(signature, header string) error
 }
 
 func runWeb(addr, storePath string) error {
@@ -74,8 +80,13 @@ func runWeb(addr, storePath string) error {
 	if err != nil {
 		return err
 	}
+	cfg := configPath()
+	app.saveDefaults = func(signature, header string) error {
+		return writeConfig(cfg, setting{"signature", signature}, setting{"header", header})
+	}
 	abs, _ := filepath.Abs(storePath)
 	log.Printf("Eigenbelege are stored in %s", abs)
+	log.Printf("Changed image paths are saved to %s", cfg)
 	log.Printf("Web UI listening on http://%s/", addr)
 	return http.ListenAndServe(addr, app.routes())
 }
@@ -183,6 +194,15 @@ func (a *webApp) save(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// The image paths count as changed if they differ from those of the
+	// stored record, or for a new record from the current defaults.
+	base := a.currentDefaults()
+	if id != 0 {
+		cur, _ := a.store.get(id)
+		base = toForm(cur)
+	}
+	imagesChanged := fd.Signature != base.Signature || fd.Header != base.Header
+
 	rec.ID = id
 	var err error
 	if id == 0 {
@@ -194,6 +214,11 @@ func (a *webApp) save(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
+	}
+
+	var notice string
+	if imagesChanged {
+		notice = a.updateDefaults(fd.Signature, fd.Header)
 	}
 
 	url := fmt.Sprintf("/receipts/%d", rec.ID)
@@ -211,6 +236,9 @@ func (a *webApp) save(w http.ResponseWriter, r *http.Request) {
 		trigger, _ := json.Marshal(map[string]string{"download": url + "/pdf"})
 		w.Header().Set("HX-Trigger", string(trigger))
 		view.Notice = "Gespeichert. Das PDF wird heruntergeladen."
+	}
+	if notice != "" {
+		view.Notice += " " + notice
 	}
 	a.render(w, r, view)
 }
@@ -319,8 +347,34 @@ func (a *webApp) newestVisible() (record, bool) {
 	return record{}, false
 }
 
+// currentDefaults returns the default image paths for new records.
+func (a *webApp) currentDefaults() formData {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	return a.defaults
+}
+
+// updateDefaults makes signature and header the defaults for new records
+// and persists them. It returns a notice if persisting failed.
+func (a *webApp) updateDefaults(signature, header string) string {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if a.defaults.Signature == signature && a.defaults.Header == header {
+		return ""
+	}
+	a.defaults.Signature, a.defaults.Header = signature, header
+	if a.saveDefaults == nil {
+		return ""
+	}
+	if err := a.saveDefaults(signature, header); err != nil {
+		log.Printf("saving image paths: %v", err)
+		return "Die Bildpfade konnten nicht in der Konfiguration gespeichert werden: " + err.Error()
+	}
+	return ""
+}
+
 func (a *webApp) blankForm() formView {
-	fd := a.defaults
+	fd := a.currentDefaults()
 	fd.Number = a.store.nextNumber()
 	fd.Date = time.Now().Format("2006-01-02")
 	return formView{Form: fd}
